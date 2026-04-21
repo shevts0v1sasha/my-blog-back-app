@@ -1,6 +1,7 @@
 package ru.yandex.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ru.yandex.dto.CreatePostRequest;
 import ru.yandex.dto.PostListResponse;
@@ -54,21 +55,18 @@ public class PostService {
         return postRepository.create(request.title(), request.text(), request.tags());
     }
 
-    public Post update(Long pathId, UpdatePostRequest request) {
-        if (!pathId.equals(request.id())) {
-            throw new ResponseStatusException(BAD_REQUEST, "Path id must match request id");
-        }
+    @Transactional
+    public Post update(UpdatePostRequest request) {
 
-        Post input = new Post(
-                request.id(),
-                request.title(),
-                request.text(),
-                request.tags(),
-                0,
-                0
-        );
+        Post post = postRepository.findById(request.id())
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Post not found"));
 
-        return postRepository.update(input)
+        post.setTitle(request.title());
+        post.setText(request.text());
+        post.setTags(request.tags());
+
+
+        return postRepository.update(post)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Post not found"));
     }
 
@@ -101,7 +99,7 @@ public class PostService {
     private Post toPreviewPost(Post post) {
         String previewText = post.getText();
         if (previewText != null && previewText.length() > PREVIEW_TEXT_LIMIT) {
-            previewText = previewText.substring(0, PREVIEW_TEXT_LIMIT) + "…";
+            previewText = previewText.substring(0, PREVIEW_TEXT_LIMIT) + "...";
         }
         return new Post(
                 post.getId(),
@@ -113,3 +111,4 @@ public class PostService {
         );
     }
 }
+

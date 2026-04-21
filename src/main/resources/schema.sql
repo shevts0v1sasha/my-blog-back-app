@@ -20,3 +20,6 @@ CREATE TABLE comments (
         REFERENCES posts (id)
         ON DELETE CASCADE
 );
+
+CREATE INDEX idx_posts_title ON posts (title);
+CREATE INDEX idx_comments_post_id ON comments (post_id);
