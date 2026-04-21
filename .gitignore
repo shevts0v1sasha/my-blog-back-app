@@ -1,6 +1,7 @@
 .idea/
-target/
-.mvn/wrapper/maven-wrapper.jar
 *.iml
 *.log
 .DS_Store
+.gradle/
+build/
+target/

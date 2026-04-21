@@ -4,43 +4,39 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.context.WebApplicationContext;
-import org.junit.jupiter.api.extension.ExtendWith;
-import ru.yandex.config.DataSourceConfiguration;
-import ru.yandex.config.FilesConfiguration;
-import ru.yandex.config.WebConfiguration;
 
 import java.util.List;
 import java.util.Map;
 
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@ExtendWith(SpringExtension.class)
-@WebAppConfiguration
-@ContextConfiguration(classes = {WebConfiguration.class, DataSourceConfiguration.class, FilesConfiguration.class})
+@SpringBootTest
+@AutoConfigureMockMvc
 class BlogApiMvcIntegrationTest {
 
     @Autowired
-    private WebApplicationContext webApplicationContext;
+    private MockMvc mockMvc;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         jdbcTemplate.update("DELETE FROM comments");
         jdbcTemplate.update("DELETE FROM posts");
     }
@@ -68,7 +64,7 @@ class BlogApiMvcIntegrationTest {
                         .param("pageNumber", "1")
                         .param("pageSize", "5"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.posts[0].text").value(org.hamcrest.Matchers.endsWith("…")));
+                .andExpect(jsonPath("$.posts[0].text").value(org.hamcrest.Matchers.endsWith("...")));
 
         mockMvc.perform(post("/api/posts/{id}", id))
                 .andExpect(status().isOk())
@@ -149,9 +145,33 @@ class BlogApiMvcIntegrationTest {
                 .andExpect(jsonPath("$.text").value("Edited comment"));
 
         mockMvc.perform(delete("/api/posts/{postId}/comments/{commentId}", postId, commentId))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
 
         mockMvc.perform(delete("/api/posts/{id}", postId))
-                .andExpect(status().isOk());
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenCommentPathPostIdDoesNotMatchBodyPostId() throws Exception {
+        String createPost = objectMapper.writeValueAsString(
+                Map.of("title", "Post", "text", "Body", "tags", List.of())
+        );
+        String postJson = mockMvc.perform(post("/api/posts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createPost))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long postId = objectMapper.readTree(postJson).get("id").asLong();
+
+        String createComment = objectMapper.writeValueAsString(
+                Map.of("text", "First comment", "postId", postId)
+        );
+
+        mockMvc.perform(post("/api/posts/{postId}/comments", postId + 1)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createComment))
+                .andExpect(status().isBadRequest());
     }
 }

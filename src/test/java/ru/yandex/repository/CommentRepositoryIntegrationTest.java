@@ -3,10 +3,8 @@ package ru.yandex.repository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
-import ru.yandex.config.DataSourceConfiguration;
-import ru.yandex.config.RepositoryTestConfiguration;
 import ru.yandex.dto.CommentResponse;
 import ru.yandex.model.Post;
 
@@ -14,7 +12,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringJUnitConfig(classes = {RepositoryTestConfiguration.class, DataSourceConfiguration.class})
+@SpringBootTest
 class CommentRepositoryIntegrationTest {
 
     @Autowired
